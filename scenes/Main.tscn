@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://dd58b6agfvnsa"]
 
-[ext_resource type="PackedScene" uid="uid://siwyf47cgfjp" path="res://main.tscn" id="1_main"]
+[ext_resource type="PackedScene" path="res://main.tscn" id="1_main"]
 
 [node name="MainSceneCompatibility" type="Node2D" unique_id=1894444148]
 
