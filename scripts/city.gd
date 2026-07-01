@@ -29,6 +29,23 @@ const TOWER_GROUND_Y := 590.0
 const HIT_TOLERANCE := 46.0
 const MAX_MISSES := 3
 const MAX_FLOORS := 14
+const TEX_BUTTON_PRIMARY: Texture2D = preload("res://assets/ui/button_primary.png")
+const TEX_BUTTON_SECONDARY: Texture2D = preload("res://assets/ui/button_secondary.png")
+const TEX_CARD_PANEL: Texture2D = preload("res://assets/ui/card_panel.png")
+const TEX_ICON_BUDGET: Texture2D = preload("res://assets/ui/icon_budget.png")
+const TEX_ICON_REPUTATION: Texture2D = preload("res://assets/ui/icon_reputation.png")
+const TEX_TILE_EMPTY: Texture2D = preload("res://assets/city/tile_empty.png")
+const TEX_TILE_RESIDENTIAL: Texture2D = preload("res://assets/city/tile_residential.png")
+const TEX_TILE_COMMERCIAL: Texture2D = preload("res://assets/city/tile_commercial.png")
+const TEX_TILE_PARK: Texture2D = preload("res://assets/city/tile_park.png")
+const TEX_RESIDENTIAL_FLOOR: Texture2D = preload("res://assets/buildings/residential_floor_01.png")
+const TEX_COMMERCIAL_FLOOR: Texture2D = preload("res://assets/buildings/commercial_floor_01.png")
+const TEX_RESIDENTIAL_ROOF: Texture2D = preload("res://assets/buildings/roof_residential.png")
+const TEX_COMMERCIAL_ROOF: Texture2D = preload("res://assets/buildings/roof_commercial.png")
+const TEX_CITY_SKY: Texture2D = preload("res://assets/backgrounds/city_sky_gradient.png")
+const TEX_CONSTRUCTION_BG: Texture2D = preload("res://assets/backgrounds/construction_site_bg.png")
+const TEX_FX_DUST: Texture2D = preload("res://assets/fx/floor_drop_dust.png")
+const TEX_FX_FLASH: Texture2D = preload("res://assets/fx/perfect_align_flash.png")
 
 var mode: int = Mode.PLANNING
 var selected_cell: Vector2i = Vector2i(0, 0)
@@ -47,6 +64,9 @@ var falling_active: bool = false
 var falling_x: float = TOWER_CENTER_X
 var falling_y: float = 130.0
 var last_message: String = "选择地块，规划用途，然后建设大楼。"
+var effect_timer: float = 0.0
+var effect_kind: String = ""
+var effect_position: Vector2 = Vector2.ZERO
 
 var zone_buttons: Dictionary = {}
 var build_button: Rect2 = Rect2()
@@ -64,6 +84,8 @@ func _process(delta: float) -> void:
 	if mode == Mode.BUILDING:
 		_update_crane(delta)
 		_update_falling_floor(delta)
+		if effect_timer > 0.0:
+			effect_timer = maxf(effect_timer - delta, 0.0)
 		queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -145,7 +167,8 @@ func _handle_keyboard_shortcuts(keycode: int) -> void:
 
 func _draw_background() -> void:
 	draw_rect(Rect2(Vector2.ZERO, SCREEN_SIZE), Color(0.94, 0.96, 0.98))
-	draw_rect(Rect2(0, 0, 390, 136), Color(0.08, 0.12, 0.18))
+	draw_texture_rect(TEX_CITY_SKY, Rect2(0, 0, 390, 180), false, Color(0.72, 0.86, 1.0))
+	draw_rect(Rect2(0, 0, 390, 136), Color(0.03, 0.08, 0.16, 0.68))
 	draw_circle(Vector2(330, 42), 86.0, Color(0.12, 0.2, 0.32, 0.55))
 	draw_circle(Vector2(72, 104), 64.0, Color(0.18, 0.42, 0.82, 0.24))
 
@@ -167,6 +190,8 @@ func _draw_header(title: String, subtitle: String) -> void:
 func _draw_stat_cards() -> void:
 	_draw_card(Rect2(24, 112, 162, 70), Color.WHITE)
 	_draw_card(Rect2(204, 112, 162, 70), Color.WHITE)
+	draw_texture_rect(TEX_ICON_BUDGET, Rect2(34, 128, 32, 38), false)
+	draw_texture_rect(TEX_ICON_REPUTATION, Rect2(212, 126, 38, 40), false)
 	_draw_text("预算", Vector2(42, 140), 13, Color(0.44, 0.5, 0.58))
 	_draw_text("¥%d" % budget, Vector2(42, 166), 24, Color(0.06, 0.16, 0.28))
 	_draw_text("城市声望", Vector2(222, 140), 13, Color(0.44, 0.5, 0.58))
@@ -188,7 +213,8 @@ func _draw_city_grid() -> void:
 				GRID_ORIGIN + Vector2(x * CELL_SIZE.x, y * CELL_SIZE.y),
 				Vector2(CELL_SIZE.x - 10, CELL_SIZE.y - 10)
 			)
-			draw_rect(rect, _zone_color(int(tile_data["zone"])))
+			draw_texture_rect(_tile_texture(int(tile_data["zone"])), rect, false)
+			draw_rect(rect, _zone_color(int(tile_data["zone"])), false, 1.0)
 			draw_rect(rect, Color(0.88, 0.9, 0.94), false, 2.0)
 			if int(tile_data["floors"]) > 0:
 				_draw_map_building(rect, int(tile_data["floors"]), int(tile_data["zone"]))
@@ -223,7 +249,8 @@ func _draw_construction_card() -> void:
 	_draw_card(Rect2(18, 112, 354, 566), Color.WHITE)
 	_draw_text("吊车叠楼", Vector2(34, 146), 20, Color(0.06, 0.12, 0.2))
 	_draw_text("点击底部按钮，让楼层尽量对齐", Vector2(34, 170), 12, Color(0.44, 0.5, 0.58))
-	draw_rect(Rect2(34, 194, 322, 430), Color(0.87, 0.94, 1.0))
+	draw_texture_rect(TEX_CONSTRUCTION_BG, Rect2(34, 194, 322, 430), false)
+	draw_rect(Rect2(34, 194, 322, 430), Color(0.08, 0.12, 0.18, 0.18))
 	draw_line(Vector2(62, 622), Vector2(328, 622), Color(0.16, 0.19, 0.24), 5.0)
 	draw_line(Vector2(70, 216), Vector2(320, 216), Color(0.16, 0.19, 0.24), 5.0)
 	draw_line(Vector2(crane_x, 216), Vector2(crane_x, 252), Color(0.16, 0.19, 0.24), 3.0)
@@ -236,6 +263,8 @@ func _draw_construction_card() -> void:
 
 	if falling_active:
 		_draw_floor(Rect2(Vector2(falling_x - FLOOR_SIZE.x * 0.5, falling_y), FLOOR_SIZE), building_zone, true)
+	if effect_timer > 0.0:
+		_draw_effect()
 
 	_draw_text("楼层 %d/%d" % [built_floors.size(), MAX_FLOORS], Vector2(48, 654), 13, Color(0.08, 0.12, 0.18))
 	_draw_text("失误 %d/%d" % [misses, MAX_MISSES], Vector2(260, 654), 13, Color(0.08, 0.12, 0.18))
@@ -255,17 +284,19 @@ func _draw_zone_button(zone: int, label: String, color: Color) -> void:
 		draw_rect(button_rect, Color(0.85, 0.88, 0.92), false, 2.0)
 
 func _draw_button(button_rect: Rect2, label: String, fill: Color, text_color: Color) -> void:
-	draw_rect(button_rect, fill)
+	var texture: Texture2D = TEX_BUTTON_PRIMARY if fill != Color.WHITE else TEX_BUTTON_SECONDARY
+	draw_texture_rect(texture, button_rect, false, fill)
 	draw_rect(button_rect, Color(0.0, 0.0, 0.0, 0.08), false, 2.0)
 	_draw_text(label, button_rect.position + Vector2(18, button_rect.size.y * 0.62), 17, text_color)
 
 func _draw_card(card_rect: Rect2, fill: Color) -> void:
-	draw_rect(card_rect, fill)
+	draw_texture_rect(TEX_CARD_PANEL, card_rect, false, fill)
 	draw_rect(card_rect, Color(0.0, 0.0, 0.0, 0.06), false, 2.0)
 
 func _draw_floor(floor_rect: Rect2, zone: int, falling: bool = false) -> void:
-	var color: Color = Color(0.96, 0.72, 0.26) if falling else _building_color(zone)
-	draw_rect(floor_rect, color)
+	var texture: Texture2D = _floor_texture(zone)
+	var color: Color = Color(1.0, 0.86, 0.5) if falling else Color.WHITE
+	draw_texture_rect(texture, floor_rect, false, color)
 	draw_rect(floor_rect, Color(0.06, 0.08, 0.1), false, 2.0)
 
 func _draw_map_building(base_rect: Rect2, floors: int, zone: int) -> void:
@@ -275,8 +306,18 @@ func _draw_map_building(base_rect: Rect2, floors: int, zone: int) -> void:
 	var total_height: float = float(visible_floors) * floor_height
 	var left: float = base_rect.position.x + (base_rect.size.x - building_width) * 0.5
 	var top: float = base_rect.end.y - total_height - 6.0
-	_draw_floor(Rect2(Vector2(left, top), Vector2(building_width, total_height)), zone)
+	var body_rect: Rect2 = Rect2(Vector2(left, top), Vector2(building_width, total_height))
+	_draw_floor(body_rect, zone)
+	var roof_rect: Rect2 = Rect2(Vector2(left - 4.0, top - 10.0), Vector2(building_width + 8.0, 18.0))
+	draw_texture_rect(_roof_texture(zone), roof_rect, false)
 	_draw_text("%dF" % floors, base_rect.position + Vector2(8, 18), 11, Color(0.06, 0.08, 0.1))
+
+func _draw_effect() -> void:
+	var texture: Texture2D = TEX_FX_FLASH if effect_kind == "flash" else TEX_FX_DUST
+	var alpha: float = clampf(effect_timer / 0.35, 0.0, 1.0)
+	var size: Vector2 = Vector2(86, 86) if effect_kind == "flash" else Vector2(98, 82)
+	var rect: Rect2 = Rect2(effect_position - size * 0.5, size)
+	draw_texture_rect(texture, rect, false, Color(1.0, 1.0, 1.0, alpha))
 
 func _draw_text(text: String, pos: Vector2, font_size: int, color: Color) -> void:
 	draw_string(ThemeDB.fallback_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
@@ -377,11 +418,17 @@ func _resolve_falling_floor() -> void:
 		var placed_x: float = target_x + offset * 0.35
 		built_floors.append(placed_x)
 		last_message = "对齐成功，偏差 %.0f。" % abs(offset)
+		effect_kind = "flash"
+		effect_timer = 0.35
+		effect_position = Vector2(placed_x, TOWER_GROUND_Y - FLOOR_SIZE.y * float(built_floors.size()))
 		if built_floors.size() >= MAX_FLOORS:
 			_finish_building()
 	else:
 		misses += 1
 		last_message = "偏差太大，楼层掉落。"
+		effect_kind = "dust"
+		effect_timer = 0.35
+		effect_position = Vector2(falling_x, TOWER_GROUND_Y - 24.0)
 		if misses >= MAX_MISSES:
 			_finish_building()
 
@@ -407,10 +454,31 @@ func _zone_color(zone: int) -> Color:
 		_:
 			return Color(0.94, 0.95, 0.97)
 
+func _tile_texture(zone: int) -> Texture2D:
+	match zone:
+		Zone.RESIDENTIAL:
+			return TEX_TILE_RESIDENTIAL
+		Zone.COMMERCIAL:
+			return TEX_TILE_COMMERCIAL
+		Zone.PARK:
+			return TEX_TILE_PARK
+		_:
+			return TEX_TILE_EMPTY
+
 func _building_color(zone: int) -> Color:
 	if zone == Zone.COMMERCIAL:
 		return Color(0.1, 0.42, 0.95)
 	return Color(0.12, 0.72, 0.45)
+
+func _floor_texture(zone: int) -> Texture2D:
+	if zone == Zone.COMMERCIAL:
+		return TEX_COMMERCIAL_FLOOR
+	return TEX_RESIDENTIAL_FLOOR
+
+func _roof_texture(zone: int) -> Texture2D:
+	if zone == Zone.COMMERCIAL:
+		return TEX_COMMERCIAL_ROOF
+	return TEX_RESIDENTIAL_ROOF
 
 func _zone_name(zone: int) -> String:
 	match zone:
