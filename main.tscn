@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3 uid="uid://siwyf47cgfjp"]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_33qi4"]
+[ext_resource type="Script" path="res://scripts/city.gd" id="2_j6yxm"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_33qi4")
+
+[node name="City" type="Node2D" parent="."]
+script = ExtResource("2_j6yxm")
+

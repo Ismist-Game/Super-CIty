@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://dd58b6agfvnsa"]
+
+[ext_resource type="PackedScene" uid="uid://siwyf47cgfjp" path="res://main.tscn" id="1_main"]
+
+[node name="MainSceneCompatibility" type="Node2D" unique_id=1894444148]
+
+[node name="Main" parent="." unique_id=1813356930 instance=ExtResource("1_main")]
+position = Vector2(0, 0)
