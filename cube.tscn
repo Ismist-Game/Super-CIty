@@ -1,0 +1,36 @@
+[gd_scene format=3 uid="uid://1vdac4ygwtek"]
+
+[ext_resource type="Script" uid="uid://sy5qdl4jiyvf" path="res://cube.gd" id="1_jbd7x"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_tkr5f"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_8uq6y"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vqpmg"]
+normal_enabled = true
+normal_scale = 4.0
+normal_texture = SubResource("CanvasTexture_8uq6y")
+
+[sub_resource type="BoxMesh" id="BoxMesh_gl4m7"]
+material = SubResource("StandardMaterial3D_vqpmg")
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_detect"]
+radius = 0.1
+height = 0.2
+
+[node name="cube" type="Node3D" unique_id=980097671 groups=["cube"]]
+script = ExtResource("1_jbd7x")
+
+[node name="RigidBody3D" type="RigidBody3D" parent="." unique_id=1637701565]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RigidBody3D" unique_id=219669593]
+shape = SubResource("BoxShape3D_tkr5f")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="RigidBody3D" unique_id=761372046]
+mesh = SubResource("BoxMesh_gl4m7")
+skeleton = NodePath("../..")
+
+[node name="DetectionArea" type="Area3D" parent="." unique_id=1046381205]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="DetectionArea" unique_id=1501051994]
+shape = SubResource("CapsuleShape3D_detect")

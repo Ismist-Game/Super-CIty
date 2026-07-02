@@ -1,0 +1,39 @@
+[gd_scene load_steps=5 format=3 uid="uid://d2xtywc2nvsdl"]
+
+[ext_resource type="Script" path="res://creater.gd" id="1_rxhwq"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_i0r2r"]
+top_radius = 0.02
+bottom_radius = 0.02
+height = 4.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ixl6q"]
+normal_scale = 0.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_5w3p6"]
+top_radius = 0.01
+bottom_radius = 0.01
+height = 0.866
+
+[node name="creater" type="Node3D"]
+script = ExtResource("1_rxhwq")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+mesh = SubResource("CylinderMesh_i0r2r")
+surface_material_override/0 = SubResource("StandardMaterial3D_ixl6q")
+
+[node name="MeshInstance3D2" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.816092, -0.568003, -0.106613, 0.492404, 0.586824, 0.642787, -0.302542, -0.57707, 0.758589, 0.252564, -2.25, 0.254378)
+mesh = SubResource("CylinderMesh_5w3p6")
+
+[node name="MeshInstance3D4" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.316739, 0.567069, -0.760334, 0.492404, 0.586824, 0.642787, 0.810687, -0.577987, -0.0933573, -0.253, -2.25, 0.254)
+mesh = SubResource("CylinderMesh_5w3p6")
+
+[node name="MeshInstance3D5" type="MeshInstance3D" parent="."]
+transform = Transform3D(-0.316739, -0.567069, 0.760334, 0.492404, 0.586824, 0.642787, -0.810687, 0.577987, 0.0933573, 0.253, -2.25, -0.254)
+mesh = SubResource("CylinderMesh_5w3p6")
+
+[node name="MeshInstance3D6" type="MeshInstance3D" parent="."]
+transform = Transform3D(-0.810688, 0.577987, 0.0933574, 0.492404, 0.586824, 0.642787, 0.316739, 0.56707, -0.760334, -0.253, -2.25, -0.254)
+mesh = SubResource("CylinderMesh_5w3p6")

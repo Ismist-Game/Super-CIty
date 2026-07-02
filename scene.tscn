@@ -1,0 +1,61 @@
+[gd_scene format=3 uid="uid://dpt2mejqjhx"]
+
+[ext_resource type="PackedScene" uid="uid://d2xtywc2nvsdl" path="res://creater.tscn" id="1_v73ja"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_1jiwf"]
+sky_top_color = Color(0.313726, 0.435294, 0.721569, 1)
+sky_horizon_color = Color(0.628431, 0.651074, 0.713642, 1)
+ground_horizon_color = Color(0.628431, 0.651074, 0.713642, 1)
+
+[sub_resource type="Sky" id="Sky_h6iih"]
+sky_material = SubResource("ProceduralSkyMaterial_1jiwf")
+
+[sub_resource type="Environment" id="Environment_x8y7i"]
+background_mode = 2
+sky = SubResource("Sky_h6iih")
+tonemap_mode = 2
+sdfgi_enabled = true
+
+[sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_fqvwd"]
+exposure_multiplier = 1.335
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_2om20"]
+size = Vector3(10, 0.1, 10)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_a3bdh"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_qybed"]
+material = SubResource("StandardMaterial3D_a3bdh")
+size = Vector3(10, 0.1, 10)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7lkwc"]
+
+[node name="scene" type="Node3D" unique_id=476400670]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=325699275]
+environment = SubResource("Environment_x8y7i")
+camera_attributes = SubResource("CameraAttributesPractical_fqvwd")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1577190019]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 0, 0)
+light_color = Color(0.657429, 0.627198, 0.563066, 1)
+light_energy = 2.0
+shadow_enabled = true
+shadow_blur = 3.0
+
+[node name="StaticBody3D" type="StaticBody3D" parent="." unique_id=2050102919]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D" unique_id=1115705130]
+shape = SubResource("BoxShape3D_2om20")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="StaticBody3D" unique_id=942366051]
+mesh = SubResource("BoxMesh_qybed")
+skeleton = NodePath("../..")
+surface_material_override/0 = SubResource("StandardMaterial3D_7lkwc")
+
+[node name="creater" parent="." unique_id=684470998 instance=ExtResource("1_v73ja")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 0)
+
+[node name="Camera3D2" type="Camera3D" parent="." unique_id=1697844374]
+transform = Transform3D(1, 0, 0, 0, 0.9063079, 0.42261794, 0, -0.42261794, 0.9063079, 0, 3.4842763, 5)
+fov = 90.0
