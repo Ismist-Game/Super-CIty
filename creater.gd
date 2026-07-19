@@ -13,12 +13,15 @@ extends Node3D
 @export var base_surface_y := 0.05
 @export_range(0.0, 0.5, 0.01) var snap_offset_ratio := 0.2
 @export_range(0.5, 1.0, 0.01) var collapse_offset_ratio := 0.4
-@export_range(0.1, 2.0, 0.01) var max_building_offset_ratio := 0.8
+# 越小越容易触发坍塌。表示每个承重楼层中心到其上方楼层重心的最大允许偏移。
+@export_range(0.1, 2.0, 0.01) var max_building_offset_ratio := 0.55
 @export var landing_tolerance := 0.2
 
 @export_category("Collapse")
 @export var collapse_speed := 2.5
 @export var collapse_spin := 3.0
+@export_range(0.1, 1.0, 0.05) var collapse_chain_threshold := 0.55
+@export_range(0.0, 1.0, 0.05) var collapse_chain_probability := 0.45
 @export var tower_sway_degrees := 3.0
 @export var tower_sway_speed := 2.0
 
@@ -40,7 +43,7 @@ var landed_cubes: Array[Node3D] = []
 var root_cube: Node3D = null
 var root_center_x := 0.0
 var last_landed_cube: Node3D = null
-var building_center_x := 0.0
+var center_of_mass_offset := 0.0
 
 
 func _ready() -> void:
@@ -58,16 +61,22 @@ func _process(delta: float) -> void:
 
 	var hook_angle := sin(time * speed) * deg_to_rad(amplitude_degrees)
 	if is_instance_valid(tower_root) and not tower_collapsing:
-		var sway_ratio := clampf(
-			building_center_x / (floor_width * max_building_offset_ratio),
-			-1.0,
-			1.0
+		var offset_limit := _get_center_of_mass_offset_limit()
+		var danger_ratio := clampf(absf(center_of_mass_offset) / offset_limit, 0.0, 1.0)
+		var danger_level := danger_ratio * danger_ratio
+		var sway_direction := signf(center_of_mass_offset)
+		var sway_frequency := lerpf(tower_sway_speed, tower_sway_speed * 1.8, danger_level)
+		var sway_amplitude := deg_to_rad(tower_sway_degrees) * lerpf(0.2, 1.0, danger_level)
+		var lean := sway_direction * sway_amplitude * danger_ratio * 0.35
+		var oscillation := (
+			sin(time * sway_frequency)
+			* sway_amplitude
 		)
-		var sway_target := sway_ratio * deg_to_rad(tower_sway_degrees)
+		var sway_target := lean + oscillation
 		tower_root.rotation.z = lerp_angle(
 			tower_root.rotation.z,
 			sway_target,
-			delta * tower_sway_speed
+			delta * tower_sway_speed * 2.0
 		)
 	if not busy:
 		update_height()
@@ -115,6 +124,7 @@ func remove_cube(cube: Node3D) -> void:
 	if root_cube == cube:
 		root_cube = null
 		root_center_x = 0.0
+	_recalculate_tower_balance()
 
 
 func release_cube() -> void:
@@ -159,14 +169,9 @@ func try_land(cube: Node3D) -> bool:
 		return false
 
 	var previous_center_x := 0.0
-	var target_top_y := base_surface_y
+	var target_top_y := base_surface_y + landed_cubes.size() * floor_height
 	if is_instance_valid(last_landed_cube):
-		var previous_body := last_landed_cube.get_node_or_null("RigidBody3D") as RigidBody3D
-		if previous_body != null:
-			previous_center_x = previous_body.global_position.x
-			var previous_top := last_landed_cube.global_transform.origin
-			previous_top += last_landed_cube.global_transform.basis.y * (floor_height * 0.5)
-			target_top_y = previous_top.y
+		previous_center_x = _get_landed_center_x(last_landed_cube)
 
 	var current_bottom_y := body.global_position.y - floor_height * 0.5
 	if current_bottom_y > target_top_y + landing_tolerance:
@@ -187,35 +192,103 @@ func try_land(cube: Node3D) -> bool:
 	var final_x := body.global_position.x if is_root_floor else previous_center_x
 	if not is_root_floor and abs_offset > snap_offset:
 		final_x = body.global_position.x
-	var next_center_x := _get_next_building_center(final_x)
-	if absf(next_center_x) > floor_width * max_building_offset_ratio:
-		_start_tower_collapse(cube, signf(next_center_x))
-		return true
-
-	var final_position := body.global_position
-	final_position.x = final_x
-	final_position.y = target_top_y + floor_height * 0.5
 	if is_root_floor and is_instance_valid(tower_root):
 		tower_root.global_position.x = final_x
 		tower_root.rotation.z = 0.0
 	cube.reparent(tower_root, true)
-	cube.land_at(final_position)
+	var local_position := Vector3(
+		0.0 if is_root_floor else final_x - root_center_x,
+		(landed_cubes.size() + 0.5) * floor_height,
+		0.0
+	)
+	cube.land_at_local(local_position)
 
 	landed_cubes.append(cube)
 	if is_root_floor:
 		root_cube = cube
 		root_center_x = final_x
 	last_landed_cube = cube
-	building_center_x = next_center_x
+	_recalculate_tower_balance()
+	_drop_unstable_top_floors()
 	return true
 
 
-func _get_next_building_center(final_x: float) -> float:
-	var landed_count := landed_cubes.size()
-	if landed_count == 0:
+func _get_center_of_mass_offset_limit() -> float:
+	return maxf(floor_width * max_building_offset_ratio, 0.001)
+
+
+# 返回最危险承重接口的偏移。正负号表示楼体重心偏向的方向。
+func _calculate_center_of_mass_offset() -> float:
+	if landed_cubes.size() < 2:
 		return 0.0
-	var relative_x := final_x - root_center_x
-	return (building_center_x * landed_count + relative_x) / float(landed_count + 1)
+
+	var critical_offset := 0.0
+	for floor_index in range(landed_cubes.size() - 2, -1, -1):
+		var local_offset := _get_local_center_of_mass_offset(floor_index)
+		if absf(local_offset) > absf(critical_offset):
+			critical_offset = local_offset
+	return critical_offset
+
+
+func _get_local_center_of_mass_offset(support_index: int) -> float:
+	if support_index < 0 or support_index >= landed_cubes.size() - 1:
+		return 0.0
+	var upper_center_sum := 0.0
+	var upper_floor_count := 0
+	for floor_index in range(support_index + 1, landed_cubes.size()):
+		upper_center_sum += _get_landed_center_x(landed_cubes[floor_index])
+		upper_floor_count += 1
+	var upper_center := upper_center_sum / float(upper_floor_count)
+	return upper_center - _get_landed_center_x(landed_cubes[support_index])
+
+
+func _get_landed_center_x(cube: Node3D) -> float:
+	if not is_instance_valid(cube):
+		return root_center_x
+	return root_center_x + cube.position.x
+
+
+func _recalculate_tower_balance() -> void:
+	if landed_cubes.is_empty():
+		center_of_mass_offset = 0.0
+		return
+	center_of_mass_offset = _calculate_center_of_mass_offset()
+
+
+func _drop_unstable_top_floors() -> void:
+	var offset_limit := _get_center_of_mass_offset_limit()
+	while landed_cubes.size() > 1 and absf(center_of_mass_offset) > offset_limit:
+		var unstable_direction := signf(center_of_mass_offset)
+		var top_cube: Node3D = landed_cubes.back()
+		_detach_landed_cube_for_collapse(top_cube, unstable_direction)
+		_try_collapse_supporting_chain(unstable_direction, offset_limit)
+		_recalculate_tower_balance()
+
+
+func _try_collapse_supporting_chain(direction: float, offset_limit: float) -> void:
+	if landed_cubes.size() < 2 or collapse_chain_probability <= 0.0:
+		return
+	var weakest_support_index := -1
+	var weakest_ratio := 0.0
+	for support_index in range(landed_cubes.size() - 2, -1, -1):
+		var ratio := absf(_get_local_center_of_mass_offset(support_index)) / offset_limit
+		if ratio >= collapse_chain_threshold and ratio > weakest_ratio:
+			weakest_ratio = ratio
+			weakest_support_index = support_index
+	if weakest_support_index < 0 or randf() > collapse_chain_probability:
+		return
+	while landed_cubes.size() > weakest_support_index and landed_cubes.size() > 1:
+		var chain_cube: Node3D = landed_cubes.back()
+		_detach_landed_cube_for_collapse(chain_cube, direction)
+
+
+func _detach_landed_cube_for_collapse(cube: Node3D, direction: float) -> void:
+	if not is_instance_valid(cube):
+		remove_cube(cube)
+		return
+	remove_cube(cube)
+	cube.reparent(get_tree().current_scene, true)
+	cube.start_collapse(_collapse_velocity(direction), _collapse_spin_velocity(direction))
 
 
 func _start_cube_collapse(cube: Node3D, direction: float) -> void:
@@ -232,7 +305,7 @@ func _start_tower_collapse(current_cube_to_collapse: Node3D, direction: float) -
 	root_cube = null
 	root_center_x = 0.0
 	last_landed_cube = null
-	building_center_x = 0.0
+	center_of_mass_offset = 0.0
 	for landed_cube in collapsing_cubes:
 		if is_instance_valid(landed_cube):
 			remove_cube(landed_cube)

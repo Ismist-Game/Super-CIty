@@ -53,7 +53,17 @@ func land_at(position: Vector3) -> void:
 	state = State.LANDED
 	global_position = position
 	rotation = Vector3.ZERO
+	_freeze_landed_body()
 
+
+func land_at_local(local_position: Vector3) -> void:
+	state = State.LANDED
+	position = local_position
+	rotation = Vector3.ZERO
+	_freeze_landed_body()
+
+
+func _freeze_landed_body() -> void:
 	var body := $RigidBody3D as RigidBody3D
 	body.freeze = true
 	body.position = Vector3.ZERO
