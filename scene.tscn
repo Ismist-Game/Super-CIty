@@ -55,7 +55,9 @@ surface_material_override/0 = SubResource("StandardMaterial3D_7lkwc")
 
 [node name="creater" parent="." unique_id=684470998 instance=ExtResource("1_v73ja")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 0)
+[node name="TowerRoot" type="Node3D" parent="." unique_id=2710415294]
 
 [node name="Camera3D2" type="Camera3D" parent="." unique_id=1697844374]
-transform = Transform3D(1, 0, 0, 0, 0.9063079, 0.42261794, 0, -0.42261794, 0.9063079, 0, 3.4842763, 5)
-fov = 90.0
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4842763, 10)
+projection = 1
+size = 12.0
